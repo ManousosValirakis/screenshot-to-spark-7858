@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep scenarios and station data in a browser-safe shared module so both devices and tests use one source of truth.
+- Import Leaflet inside the map mounting effect; its browser dependencies must not execute during SSR.
+- Keep simulation state in the home screen without persistence or backend calls because this prototype is entirely fictional.
+- Define visual tokens and device styles in the global stylesheet so all screens share the same semantic design system.

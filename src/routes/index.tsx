@@ -1,23 +1,83 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
+import { Activity, Bell, BatteryFull, Check, CheckCheck, CircleCheck, Clock3, CloudFog, Droplets, Flame, Info, LocateFixed, MapPin, Radio, Settings2, ShieldCheck, Smartphone, TriangleAlert, Watch, Wifi, X, Phone, Footprints, House, Wind } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import AreaMap from '@/components/firealert/AreaMap';
+import { scenarios, stations, type ScenarioId } from '@/lib/firealert';
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
+export const Route = createFileRoute('/')({
+  head: () => ({ meta: [
+    { title: 'FireAlert · Προσομοίωση έγκαιρης ανίχνευσης πυρκαγιάς' },
+    { name: 'description', content: 'Ακαδημαϊκό πρωτότυπο προστασίας από δασικές πυρκαγιές στα Χανιά. Προσομοιωμένοι αισθητήρες και συγχρονισμένες ειδοποιήσεις κινητού και ρολογιού.' },
+    { property: 'og:title', content: 'FireAlert · Ακαδημαϊκό πρωτότυπο' },
+    { property: 'og:description', content: 'Διαδραστική προσομοίωση έγκαιρης ανίχνευσης πυρκαγιάς με χάρτη Χανίων, αισθητήρες και ειδοποιήσεις.' },
+    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
+  ] }), component: Index,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const scenarioIds: ScenarioId[] = ['normal', 'possible', 'official'];
+const safety = [
+  { icon: House, title: 'Μείνετε σε ασφαλές σημείο', text: 'Αποφύγετε δασικές περιοχές, καπνό και δρόμους που οδηγούν προς τη φωτιά. Μην πλησιάζετε για να παρακολουθήσετε ή να φωτογραφίσετε.' },
+  { icon: Wind, title: 'Προστατευτείτε από τον καπνό', text: 'Εφόσον ο χώρος είναι ασφαλής, κλείστε πόρτες και παράθυρα. Αποφύγετε την εισπνοή καπνού και φροντίστε παιδιά, ηλικιωμένους και άτομα με αναπνευστικά προβλήματα.' },
+  { icon: Footprints, title: 'Ακολουθήστε τις οδηγίες των αρχών', text: 'Ελέγξτε τις πραγματικές ανακοινώσεις των αρμόδιων αρχών και τα μηνύματα του 112. Σε εντολή εκκένωσης, ακολουθήστε την υποδεικνυόμενη διαδρομή.' },
+  { icon: Phone, title: 'Σε πραγματικό κίνδυνο, καλέστε 112', text: 'Δώστε την ακριβή θέση σας και περιγράψτε τι βλέπετε. Το FireAlert δεν επικοινωνεί με το 112 και δεν αποστέλλει πραγματικές ειδοποιήσεις.' },
+];
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  const [scenario, setScenario] = useState<ScenarioId>('normal');
+  const [selected, setSelected] = useState(1);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [notificationVersion, setNotificationVersion] = useState(0);
+  const [timestamp, setTimestamp] = useState('13:20:00');
+  const [panel, setPanel] = useState<'safety' | 'about' | null>(null);
+  const [recenter, setRecenter] = useState(0);
+  const current = scenarios[scenario];
+  const station = stations.find(s => s.id === selected) ?? stations[0];
+  const StatusIcon = scenario === 'normal' ? ShieldCheck : TriangleAlert;
+  function changeScenario(next: ScenarioId) {
+    setScenario(next); setAcknowledged(false); setNotificationVersion(v => v + 1);
+    setTimestamp(new Date().toLocaleTimeString('el-GR', { timeZone: 'Europe/Athens', hour12: false }));
+  }
+  return <>
+    <header className="app-header"><div className="header-inner">
+      <div className="flex items-center"><div className="brand"><div className="brand-icon"><Flame size={26} /></div><span>Fire<span>Alert</span></span></div><div className="header-divider" /><span className="header-title text-xs text-muted-foreground">Έγκαιρη ανίχνευση. Έγκαιρη προστασία.</span></div>
+      <div className="flex items-center gap-4"><span className="prototype-tag"><span className="live-dot" />Ακαδημαϊκό πρωτότυπο</span><Button variant="ghost" size="icon" aria-label="Σχετικά με το πρωτότυπο" title="Σχετικά με το πρωτότυπο" onClick={() => setPanel('about')}><Info size={19} /></Button></div>
+    </div></header>
+    <main className="main-content">
+      <div className="page-heading"><div><div className="eyebrow">Περιβάλλον προσομοίωσης</div><h1>Μια έγκαιρη ένδειξη κάνει τη διαφορά.</h1><p className="intro">Παρακολούθηση του περιβάλλοντος και ενημέρωση, όπου κι αν βρίσκεστε.</p></div><div className="location-label"><MapPin size={17} className="text-primary" />Χανιά, Κρήτη</div></div>
+      <div className="simulation-notice"><Info size={17} /><span><strong className="text-foreground">Μόνο για προσομοίωση.</strong> Όλα τα δεδομένα και οι προειδοποιήσεις είναι εικονικά. Δεν αποτελεί πραγματικό σύστημα έκτακτης ανάγκης.</span></div>
+      <div className="workspace">
+        <section className="phone-column" aria-label="Προσομοιωμένο κινητό">
+          <div className="section-label"><span><Smartphone size={16} />Εφαρμογή κινητού</span><span className="connection-label"><i /> Ζωντανή προσομοίωση</span></div>
+          <div className="phone"><div className="phone-screen">
+            <div className="phone-status"><span>{timestamp.slice(0,5)}</span><div className="phone-island" /><span className="flex items-center gap-1"><Activity size={12} /><Wifi size={12} /><BatteryFull size={17} /></span></div>
+            <div className="phone-top"><div><div className="phone-brand"><Flame size={23} />FireAlert</div><div className="phone-location"><MapPin size={11} />Χανιά, Κρήτη · Προσομοίωση</div></div><Bell size={20} className="text-muted-foreground" /></div>
+            <div className={`risk-banner ${current.tone}`} role="status"><StatusIcon size={25} className="shrink-0" /><div><strong>{current.status}</strong><p>{current.label}</p></div>{acknowledged && <CheckCheck size={18} className="ml-auto shrink-0" aria-label="Η ειδοποίηση ελήφθη" />}</div>
+            <div className="map-wrapper"><AreaMap scenario={scenario} selected={selected} timestamp={timestamp} onSelect={setSelected} recenter={recenter} /><div className="map-badge"><Radio size={12} className="text-safe" />3 αισθητήρες · Προσομοίωση</div><Button className="map-recenter" variant="outline" size="icon" title="Κεντράρισμα χάρτη" aria-label="Κεντράρισμα χάρτη" onClick={() => setRecenter(v => v+1)}><LocateFixed /></Button></div>
+            <div className="map-legend"><span><i className="legend-dot" />Η θέση σας (εικονική)</span><span><Radio size={11} className="legend-sensor" />Σταθμός αισθητήρων</span></div>
+            <div className="sensor-details"><div className="sensor-heading"><h3>Περιβαλλοντικές μετρήσεις</h3><span>Προσομοιωμένα δεδομένα</span></div>
+              <div className="sensor-tabs" aria-label="Επιλογή σταθμού">{stations.map(s => <Button key={s.id} variant="outline" aria-pressed={selected === s.id} onClick={() => setSelected(s.id)}>{s.name}</Button>)}</div>
+              <div className="readings" aria-live="polite"><div className="reading"><div className="reading-label"><Flame size={12} />Θερμοκρασία</div><strong>{current.temperature}<small> °C</small></strong></div><div className="reading"><div className="reading-label"><Droplets size={12} />Υγρασία</div><strong>{current.humidity}<small> %</small></strong></div><div className={`reading smoke ${current.tone}`}><div className="reading-label"><CloudFog size={12} />Καπνός</div><strong>{current.smoke ? <TriangleAlert size={13} /> : <Check size={13} />}{current.smoke ? 'Ανιχνεύτηκε' : 'Δεν ανιχνεύτηκε'}</strong></div></div>
+              <div className="measurement-note"><MapPin size={10} />{station.description} · {station.code}</div><div className="measurement-note"><Clock3 size={10} />Τελευταία μέτρηση: {timestamp} · Εικονική μέτρηση</div>
+            </div>
+            <div className="phone-bottom"><Button variant="default" className="safety-button" onClick={() => setPanel('safety')}><ShieldCheck />Οδηγίες προστασίας</Button><div className="home-indicator" /></div>
+          </div></div>
+        </section>
+        <aside className="right-column">
+          <div className="section-label"><span><Watch size={16} />Έξυπνο ρολόι</span><span className="connection-label"><i /> Συγχρονισμένο</span></div>
+          <div className="watch-area"><div className="watch-strap" /><div key={notificationVersion} className={`watch ${current.tone} ${scenario !== 'normal' && !acknowledged ? 'vibrating' : ''}`}><div className="watch-screen"><div className="watch-header"><Flame size={13} /><span>{timestamp.slice(0,5)}</span></div><StatusIcon size={29} className="watch-symbol" /><div aria-live="polite"><h3>{acknowledged ? 'Η ειδοποίηση ελήφθη' : current.short}</h3><p className="watch-message">{scenario === 'normal' ? 'Χανιά · Χαμηλός κίνδυνος' : scenario === 'possible' ? 'Μη επιβεβαιωμένη ένδειξη' : 'Φανταστική επίσημη προειδοποίηση'}</p><p className="watch-message">Προσομοίωση</p></div><Button variant="secondary" className="watch-ack" disabled={acknowledged} onClick={() => setAcknowledged(true)}>{acknowledged ? <CheckCheck size={12} /> : <Check size={12} />}{acknowledged ? 'Επιβεβαιώθηκε' : 'Ελήφθη'}</Button></div></div></div>
+          <div className="watch-footnote"><Wifi size={12} />Ίδια ενημέρωση, σε κινητό και ρολόι</div>
+          <section className="simulation-panel"><h2><Settings2 size={17} />Έλεγχος προσομοίωσης</h2><p className="panel-subtitle">Επιλέξτε ένα εικονικό περιβαλλοντικό σενάριο.</p>
+            <div role="radiogroup" aria-label="Σενάρια προσομοίωσης">{scenarioIds.map(id => { const s = scenarios[id]; const Icon = id === 'normal' ? CircleCheck : id === 'possible' ? Flame : Bell; return <Button key={id} variant="ghost" role="radio" aria-checked={scenario === id} className={`scenario-button ${s.tone}`} onClick={() => changeScenario(id)}><span className="scenario-icon"><Icon size={19} /></span><span className="scenario-text"><strong>{s.title}</strong><small>{id === 'normal' ? '28°C · 48% υγρασία · Χωρίς καπνό' : id === 'possible' ? '39°C · 19% υγρασία · Ανίχνευση καπνού' : 'Φανταστικό σενάριο έκτακτης ανάγκης'}</small></span><span className="radio-circle" /></Button>; })}</div>
+            <p className="panel-note"><Info size={12} />Η αλλαγή σεναρίου ενημερώνει άμεσα τις δύο συσκευές. Οι προειδοποιήσεις δεν προέρχονται από πραγματικές αρχές.</p>
+            <div className={`risk-banner ${current.tone} mt-4 mx-0`}><StatusIcon size={18} className="shrink-0" /><p>{current.message}</p></div>
+          </section>
+        </aside>
+      </div>
+      <footer className="footer"><span><ShieldCheck size={13} />FireAlert · Ακαδημαϊκό πρωτότυπο τεχνολογικής εφικτότητας</span><span>Εικονικά δεδομένα. Πραγματική σημασία της πρόληψης.</span></footer>
+    </main>
+    <Sheet open={panel !== null} onOpenChange={open => { if (!open) setPanel(null); }}><SheetContent className="w-full sm:max-w-lg overflow-y-auto"><SheetHeader><div className="text-primary mb-3"><ShieldCheck size={30} /></div><SheetTitle>{panel === 'safety' ? 'Οδηγίες προστασίας' : 'Σχετικά με το FireAlert'}</SheetTitle><SheetDescription>{panel === 'safety' ? 'Γενική ενημέρωση για δασικές πυρκαγιές. Σε πραγματικό περιστατικό, προέχουν οι οδηγίες των αρμόδιων αρχών.' : 'Ακαδημαϊκό πρωτότυπο έγκαιρης ανίχνευσης δασικών πυρκαγιών και προστασίας πολιτών.'}</SheetDescription></SheetHeader>
+      {panel === 'safety' ? <div className="instructions">{safety.map(({ icon: Icon, title, text }) => <div className="instruction" key={title}><Icon size={22} /><div><h3>{title}</h3><p>{text}</p></div></div>)}<div className="simulation-notice"><Info size={18} /><span>Οι ειδοποιήσεις του πρωτοτύπου είναι αποκλειστικά εικονικές. Δεν συνδέεται με υπηρεσίες έκτακτης ανάγκης.</span></div></div> : <div className="instructions"><div className="instruction"><Radio size={22} /><div><h3>Τρεις εικονικοί σταθμοί στα Χανιά</h3><p>Οι μετρήσεις θερμοκρασίας, υγρασίας και καπνού είναι προσομοιωμένες. Δεν λαμβάνονται δεδομένα από πραγματικούς αισθητήρες.</p></div></div><div className="instruction"><TriangleAlert size={22} /><div><h3>Δεν είναι υπηρεσία έκτακτης ανάγκης</h3><p>Η ένδειξη αισθητήρα δεν αποτελεί επιβεβαιωμένη πυρκαγιά. Ακόμη και το σενάριο επίσημης προειδοποίησης είναι φανταστικό και δεν εκδίδεται από αρχή.</p></div></div><div className="instruction"><Watch size={22} /><div><h3>Προσομοιωμένες συσκευές</h3><p>Το κινητό και το ρολόι μοιράζονται το ίδιο εικονικό σενάριο. Η κίνηση του ρολογιού αναπαριστά τη δόνηση μιας ειδοποίησης.</p></div></div></div>}
+      <Button variant="outline" className="w-full mt-6" onClick={() => setPanel(null)}><X />Κλείσιμο</Button>
+    </SheetContent></Sheet>
+  </>;
 }
